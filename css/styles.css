@@ -1764,6 +1764,95 @@ body::before {
   user-select: none;
   line-height: 1;
 }
+.ink-live-guide-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.ink-live-guide-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dojo-guide-ghost {
+  fill: none;
+  stroke: rgba(28, 25, 23, 0.12);
+  stroke-width: 7.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dojo-guide-ghost.is-done {
+  stroke: rgba(46, 125, 91, 0.1);
+}
+.dojo-guide-active-track {
+  fill: none;
+  stroke: var(--active-color, #D93829);
+  stroke-width: 6.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.22;
+}
+.dojo-guide-active-pulse {
+  fill: none;
+  stroke: var(--active-color, #D93829);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 4 5;
+  opacity: 0.85;
+  animation: guideFlow 1.2s linear infinite;
+}
+.dojo-start-beacon .beacon-ring {
+  fill: var(--active-color, #D93829);
+  opacity: 0.25;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: beaconPulse 1.4s ease-out infinite;
+}
+.ink-pad-wrap.is-shake {
+  animation: shake 0.34s ease;
+  border-color: var(--vermilion);
+}
+.dojo-feedback-bar {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-top: 12px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--washi);
+  border: 1px solid var(--border);
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.dojo-feedback-bar.is-ok {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+  color: #065F46;
+}
+.dojo-feedback-bar.is-err {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #991B1B;
+}
+#btn-dojo-stamp:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none;
+}
+#btn-dojo-stamp.is-ready {
+  animation: comboPulse 0.6s var(--spring);
+}
+@keyframes guideFlow {
+  from { stroke-dashoffset: 18; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes beaconPulse {
+  0% { transform: scale(0.8); opacity: 0.45; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
 .ink-canvas {
   position: relative;
   z-index: 2;

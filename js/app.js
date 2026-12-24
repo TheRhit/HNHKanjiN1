@@ -10,7 +10,7 @@ import {
 import { getPictographSvg } from './pictographs.js';
 import { sound } from './audio.js';
 import { initSakuraCanvas, launchConfetti } from './sakura.js';
-import { InkDojoCanvas, buildStrokeOrderSvg } from './canvas-ink.js';
+import { InkDojoCanvas, buildStrokeOrderSvg, buildLiveDojoGuideSvg } from './canvas-ink.js';
 import { state } from './state.js';
 
 // ============================================================================
@@ -856,9 +856,9 @@ function renderDojo() {
 
           <div class="dojo-canvas-row">
             <div>
-              <div class="ink-pad-wrap">
+              <div class="ink-pad-wrap" id="dojo-pad-wrap">
                 <div class="ink-grid-lines"></div>
-                ${appState.dojoShowGhost ? `<div class="ink-ghost-char">${k.char}</div>` : ''}
+                <div id="dojo-live-guide" class="ink-live-guide-wrap">${buildLiveDojoGuideSvg(k, 0, appState.dojoShowGhost)}</div>
                 <canvas id="dojo-ink-canvas" class="ink-canvas"></canvas>
                 ${appState.dojoStampShown ? `<div class="dojo-hanko-stamp">優</div>` : ''}
               </div>
@@ -866,10 +866,10 @@ function renderDojo() {
                 <button class="btn btn-soft btn-sm" id="btn-dojo-undo">↩ Deshacer</button>
                 <button class="btn btn-soft btn-sm" id="btn-dojo-clear">🧹 Limpiar</button>
                 <button class="btn btn-soft btn-sm" id="btn-dojo-ghost">${appState.dojoShowGhost ? '👁️ Ocultar guía' : '👁️ Mostrar guía'}</button>
-                <button class="btn btn-matcha btn-sm" id="btn-dojo-stamp">💮 Sellar práctica (+15 XP)</button>
+                <button class="btn btn-matcha btn-sm" id="btn-dojo-stamp" disabled title="Completa todos los trazos siguiendo la guía para sellar">💮 Sellar práctica (+15 XP)</button>
               </div>
-              <p id="dojo-stroke-counter" style="text-align:center;font-size:12.5px;color:var(--ink-soft);font-weight:700;margin-top:10px">
-                Trazos dibujados: 0 / ${k.strokes} esperados
+              <p id="dojo-stroke-counter" class="dojo-feedback-bar">
+                🖌️ Dibuja el <strong>trazo 1</strong> empezando en el punto brillante (0 / ${k.strokes})
               </p>
             </div>
 
@@ -890,19 +890,81 @@ function renderDojo() {
   `;
 }
 
+function updateDojoGuideAndStatus(k, count) {
+  const guide = document.getElementById('dojo-live-guide');
+  if (guide) guide.innerHTML = buildLiveDojoGuideSvg(k, count, appState.dojoShowGhost);
+  const stampBtn = document.getElementById('btn-dojo-stamp');
+  if (stampBtn) {
+    const ready = count >= k.strokes;
+    stampBtn.disabled = !ready;
+    stampBtn.classList.toggle('is-ready', ready);
+  }
+}
+
 function mountDojoCanvas() {
   const canvasEl = document.getElementById('dojo-ink-canvas');
   if (!canvasEl) return;
   const k = KANJIS.find((x) => x.id === appState.dojoKanjiId) || KANJIS[0];
+  const setStatus = (html, stateCls = '') => {
+    const counter = document.getElementById('dojo-stroke-counter');
+    if (!counter) return;
+    counter.className = `dojo-feedback-bar ${stateCls}`;
+    counter.innerHTML = html;
+  };
+
   appState.dojoCanvas = new InkDojoCanvas(canvasEl, {
     inkColor: appState.dojoInkColor,
+    strokePaths: k.strokePaths,
+    onStrokeValidated: ({ count, total, score, avgScore }) => {
+      updateDojoGuideAndStatus(k, count);
+      if (count >= total) {
+        sound.playCorrect(5);
+        setStatus(
+          `🌟 ¡Kanji completado con <strong>${avgScore}%</strong> de precisión! Pulsa <strong>"Sellar práctica"</strong>.`,
+          'is-ok'
+        );
+      } else {
+        sound.playCorrect(Math.min(count, 4));
+        setStatus(
+          `✅ ¡Trazo ${count} correcto (${score}%)! Ahora dibuja el <strong>trazo ${count + 1}</strong> (${count} / ${total})`,
+          'is-ok'
+        );
+      }
+    },
+    onStrokeRejected: ({ expectedNum, reason, matchedStrokeNum }) => {
+      sound.playWrong();
+      const pad = document.getElementById('dojo-pad-wrap');
+      if (pad) {
+        pad.classList.remove('is-shake');
+        void pad.offsetWidth;
+        pad.classList.add('is-shake');
+      }
+      if (reason === 'wrong_order') {
+        setStatus(
+          `🔢 ¡Ese corresponde al <strong>trazo ${matchedStrokeNum}</strong>! Primero dibuja el <strong>trazo ${expectedNum}</strong>.`,
+          'is-err'
+        );
+      } else if (reason === 'reversed') {
+        setStatus(
+          `↩️ ¡Sentido invertido! Empieza en el círculo <strong>${expectedNum}</strong> y sigue la dirección de la guía.`,
+          'is-err'
+        );
+      } else if (reason === 'short') {
+        setStatus(
+          `📏 Trazo muy corto. Recorre toda la línea guía del <strong>trazo ${expectedNum}</strong>.`,
+          'is-err'
+        );
+      } else {
+        setStatus(
+          `🖌️ Sigue la forma de la guía: empieza en el círculo <strong>${expectedNum}</strong> y traza sobre la línea.`,
+          'is-err'
+        );
+      }
+    },
     onStrokeComplete: (count) => {
-      const counter = document.getElementById('dojo-stroke-counter');
-      if (counter) {
-        counter.textContent =
-          count === k.strokes
-            ? `✨ ¡Exacto! ${count} / ${k.strokes} trazos — ¡Presiona "Sellar práctica"!`
-            : `Trazos dibujados: ${count} / ${k.strokes} esperados`;
+      updateDojoGuideAndStatus(k, count);
+      if (count === 0) {
+        setStatus(`🖌️ Dibuja el <strong>trazo 1</strong> empezando en el punto brillante (0 / ${k.strokes})`);
       }
     },
   });
@@ -1379,7 +1441,9 @@ function bindViewEvents() {
     ghostBtn.onclick = () => {
       appState.dojoShowGhost = !appState.dojoShowGhost;
       sound.playTap();
-      render();
+      ghostBtn.textContent = appState.dojoShowGhost ? '👁️ Ocultar guía' : '👁️ Mostrar guía';
+      const k = KANJIS.find((x) => x.id === appState.dojoKanjiId) || KANJIS[0];
+      updateDojoGuideAndStatus(k, appState.dojoCanvas?.strokes.length || 0);
     };
   }
   const replayBtn = document.getElementById('btn-dojo-replay');
@@ -1398,12 +1462,26 @@ function bindViewEvents() {
   const stampBtn = document.getElementById('btn-dojo-stamp');
   if (stampBtn) {
     stampBtn.onclick = () => {
+      const k = KANJIS.find((x) => x.id === appState.dojoKanjiId) || KANJIS[0];
+      const done = appState.dojoCanvas?.strokes.length || 0;
+      if (done < k.strokes) return;
       sound.playStamp();
       appState.dojoStampShown = true;
+      const avg = appState.dojoCanvas?.getAverageScore() || 100;
+      const pad = document.getElementById('dojo-pad-wrap');
+      if (pad && !pad.querySelector('.dojo-hanko-stamp')) {
+        const seal = document.createElement('div');
+        seal.className = 'dojo-hanko-stamp';
+        seal.textContent = '優';
+        pad.appendChild(seal);
+      }
+      stampBtn.disabled = true;
+      stampBtn.classList.remove('is-ready');
       const res = state.markBrushed(appState.dojoKanjiId);
-      launchConfetti(window.innerWidth * 0.55, window.innerHeight * 0.45, 36);
-      handleXpFeedback(res, '💮 ¡Trazos sellados! +15 XP');
-      render();
+      launchConfetti(window.innerWidth * 0.55, window.innerHeight * 0.45, 42);
+      handleXpFeedback(res, `💮 ¡Sellado (${avg}% precisión)! +15 XP`);
+      // Mark brushed checkmark in sidebar without wiping user's drawing
+      document.querySelector(`[data-dojo-pick="${k.id}"]`)?.classList.add('brushed');
     };
   }
 
