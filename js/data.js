@@ -65,6 +65,7 @@ export const KANJI_ART = {
   14: 'assets/images/kanji/kanji_14.jpg',
   15: 'assets/images/kanji/kanji_15.jpg',
   16: 'assets/images/kanji/kanji_16.jpg',
+  17: 'assets/images/kanji/kanji_17.jpg',
   18: 'assets/images/kanji/kanji_18.jpg',
 };
 
