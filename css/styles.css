@@ -1122,21 +1122,68 @@ body::before {
   padding: 11px 13px;
   border-radius: 14px;
   background: var(--washi);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
+  text-align: left;
+  width: 100%;
+  transition: transform 0.18s var(--spring), border-color 0.18s, background 0.18s;
+}
+.reading-box-btn {
+  cursor: pointer;
+}
+.reading-box-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--indigo);
+  background: #F4F7FC;
+}
+.reading-box.is-empty,
+.fc-reading-card.is-empty {
+  opacity: 0.65;
 }
 .reading-box small {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
   color: var(--ink-muted);
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
-.reading-box .r-val {
+.reading-box .r-val,
+.fc-reading-card .r-val {
   font-family: var(--font-jp);
   font-size: 16px;
   font-weight: 800;
   color: var(--indigo);
+}
+.reading-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.reading-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(31, 54, 92, 0.2);
+  background: #FFFDF8;
+  font-family: var(--font-jp);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--indigo);
+  cursor: pointer;
+  transition: transform 0.16s var(--spring), background 0.16s, border-color 0.16s;
+}
+.reading-pill-btn span {
+  font-size: 11px;
+  opacity: 0.78;
+}
+.reading-pill-btn:hover {
+  transform: translateY(-1px);
+  background: #E8F0FA;
+  border-color: var(--indigo);
 }
 
 .compounds-list {

@@ -384,6 +384,39 @@ function renderKanjiArtFrame(k, unit, { showBadge = true } = {}) {
   `;
 }
 
+// Interactive Kun'yomi / On'yomi reading card with individual 🔊 playback for every version
+function renderReadingBox(label, readings, compact = false) {
+  if (!readings || readings.length === 0) {
+    return `
+      <div class="${compact ? 'fc-reading-card is-empty' : 'reading-box is-empty'}">
+        <small>${label}</small>
+        <div class="r-val">—</div>
+      </div>
+    `;
+  }
+  if (readings.length === 1) {
+    return `
+      <button type="button" class="${compact ? 'fc-reading-card' : 'reading-box reading-box-btn'}" data-speak="${readings[0]}" title="Escuchar ${readings[0]}">
+        <small>${label} <span class="r-speaker">🔊</span></small>
+        <div class="r-val">${readings[0]}</div>
+      </button>
+    `;
+  }
+  return `
+    <div class="${compact ? 'fc-reading-card has-multi' : 'reading-box has-multi'}">
+      <small>${label} <span class="r-speaker">🔊</span></small>
+      <div class="reading-pills">
+        ${readings
+          .map(
+            (r) =>
+              `<button type="button" class="reading-pill-btn" data-speak="${r}" title="Escuchar ${r}">${r} <span>🔊</span></button>`
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+}
+
 // ============================================================================
 // KANJI STUDIO MODAL (MORPH + STROKE ORDER + COMPOUNDS + MINI INK PAD)
 // ============================================================================
@@ -452,14 +485,8 @@ function openKanjiModal(kanjiId) {
         </div>
 
         <div class="readings-row">
-          <div class="reading-box">
-            <small>Kun'yomi (Japonés)</small>
-            <div class="r-val">${k.kun.length ? k.kun.join(' / ') : '—'}</div>
-          </div>
-          <div class="reading-box">
-            <small>On'yomi (Chino-JP)</small>
-            <div class="r-val">${k.on.length ? k.on.join(' / ') : '—'}</div>
-          </div>
+          ${renderReadingBox("Kun'yomi (Japonés)", k.kun, false)}
+          ${renderReadingBox("On'yomi (Chino-JP)", k.on, false)}
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -735,14 +762,8 @@ function renderFlashcards() {
                 </div>
 
                 <div class="fc-readings-grid">
-                  <button type="button" class="fc-reading-card" ${k.kun.length ? `data-speak="${k.kun[0]}"` : 'disabled'}>
-                    <small>Kun'yomi ${k.kun.length ? '🔊' : ''}</small>
-                    <strong>${k.kun.length ? k.kun.join(' / ') : '—'}</strong>
-                  </button>
-                  <button type="button" class="fc-reading-card" ${k.on.length ? `data-speak="${k.on[0]}"` : 'disabled'}>
-                    <small>On'yomi ${k.on.length ? '🔊' : ''}</small>
-                    <strong>${k.on.length ? k.on.join(' / ') : '—'}</strong>
-                  </button>
+                  ${renderReadingBox("Kun'yomi", k.kun, true)}
+                  ${renderReadingBox("On'yomi", k.on, true)}
                 </div>
 
                 <div class="fc-mnemonic-box">
