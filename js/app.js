@@ -433,15 +433,14 @@ function openKanjiModal(kanjiId) {
           <div class="morph-layer" id="morph-kanji" style="opacity:0; transform:scale(0.86)">
             <span class="morph-kanji-char">${k.char}</span>
           </div>
-          <div class="morph-overlay-controls">
-            <button type="button" class="morph-ctrl-btn" id="btn-morph-replay" title="Repetir transformación">▶ Repetir</button>
-            <button type="button" class="morph-ctrl-btn" id="btn-morph-loop" title="Activar bucle continuo">🔁 Bucle</button>
-          </div>
         </div>
         <div class="morph-slider-box">
           <div class="morph-slider-labels">
-            <span>🎨 Dibujo original</span>
-            <span>✨ Desliza o toca la imagen</span>
+            <span>🎨 Dibujo</span>
+            <div class="morph-inline-controls">
+              <button type="button" class="morph-ctrl-btn" id="btn-morph-replay" title="Repetir transformación">▶ Repetir</button>
+              <button type="button" class="morph-ctrl-btn" id="btn-morph-loop" title="Activar bucle continuo">🔁 Bucle</button>
+            </div>
             <span>漢字 Kanji</span>
           </div>
           <input type="range" id="morph-range" min="0" max="100" value="0" />
