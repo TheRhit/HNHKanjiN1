@@ -67,6 +67,18 @@ export const KANJI_ART = {
   16: 'assets/images/kanji/kanji_16.jpg',
   17: 'assets/images/kanji/kanji_17.jpg',
   18: 'assets/images/kanji/kanji_18.jpg',
+  19: 'assets/images/kanji/kanji_19.jpg',
+  20: 'assets/images/kanji/kanji_20.jpg',
+  21: 'assets/images/kanji/kanji_21.jpg',
+  22: 'assets/images/kanji/kanji_22.jpg',
+  23: 'assets/images/kanji/kanji_23.jpg',
+  24: 'assets/images/kanji/kanji_24.jpg',
+  25: 'assets/images/kanji/kanji_25.jpg',
+  26: 'assets/images/kanji/kanji_26.jpg',
+  27: 'assets/images/kanji/kanji_27.jpg',
+  28: 'assets/images/kanji/kanji_28.jpg',
+  29: 'assets/images/kanji/kanji_29.jpg',
+  30: 'assets/images/kanji/kanji_30.jpg',
 };
 
 export const KANJIS = [
