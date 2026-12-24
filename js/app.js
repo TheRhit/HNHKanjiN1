@@ -387,7 +387,16 @@ function renderKanjiArtFrame(k, unit, { showBadge = true } = {}) {
 // ============================================================================
 // KANJI STUDIO MODAL (MORPH + STROKE ORDER + COMPOUNDS + MINI INK PAD)
 // ============================================================================
+let morphRafId = null;
+function stopMorphAnim() {
+  if (morphRafId !== null) {
+    cancelAnimationFrame(morphRafId);
+    morphRafId = null;
+  }
+}
+
 function openKanjiModal(kanjiId) {
+  stopMorphAnim();
   const k = KANJIS.find((x) => x.id === Number(kanjiId));
   if (!k) return;
   sound.playTap();
@@ -413,25 +422,29 @@ function openKanjiModal(kanjiId) {
     <div class="studio-grid">
       <div>
         <!-- Morph Stage -->
-        <div class="morph-stage">
-          <div class="morph-layer" id="morph-picto" style="opacity:0.9; transform:scale(1)">
+        <div class="morph-stage" id="morph-stage-box" title="Toca para repetir la transformación">
+          <div class="morph-layer" id="morph-picto" style="opacity:1; transform:scale(1)">
             ${
               KANJI_ART[k.id]
                 ? `<img src="${KANJI_ART[k.id]}" alt="Ilustración de ${k.meaning}" class="morph-art-img" />`
                 : getPictographSvg(k.char)
             }
           </div>
-          <div class="morph-layer" id="morph-kanji" style="opacity:0.15; transform:scale(0.88)">
+          <div class="morph-layer" id="morph-kanji" style="opacity:0; transform:scale(0.86)">
             <span class="morph-kanji-char">${k.char}</span>
+          </div>
+          <div class="morph-overlay-controls">
+            <button type="button" class="morph-ctrl-btn" id="btn-morph-replay" title="Repetir transformación">▶ Repetir</button>
+            <button type="button" class="morph-ctrl-btn" id="btn-morph-loop" title="Activar bucle continuo">🔁 Bucle</button>
           </div>
         </div>
         <div class="morph-slider-box">
           <div class="morph-slider-labels">
             <span>🎨 Dibujo original</span>
-            <span>✨ Desliza para transformar</span>
+            <span>✨ Desliza o toca la imagen</span>
             <span>漢字 Kanji</span>
           </div>
-          <input type="range" id="morph-range" min="0" max="100" value="25" />
+          <input type="range" id="morph-range" min="0" max="100" value="0" />
         </div>
 
         <div class="mnemonic-card">
@@ -498,28 +511,106 @@ function openKanjiModal(kanjiId) {
   const slider = document.getElementById('morph-range');
   const pictoEl = document.getElementById('morph-picto');
   const kanjiEl = document.getElementById('morph-kanji');
-  const updateMorph = (val) => {
-    const t = Number(val) / 100;
-    pictoEl.style.opacity = String(1 - t * 0.92);
-    pictoEl.style.transform = `scale(${1 - t * 0.14})`;
-    kanjiEl.style.opacity = String(0.08 + t * 0.92);
-    kanjiEl.style.transform = `scale(${0.86 + t * 0.14})`;
-  };
-  updateMorph(25);
-  slider.addEventListener('input', (e) => updateMorph(e.target.value));
+  const replayMorphBtn = document.getElementById('btn-morph-replay');
+  const loopMorphBtn = document.getElementById('btn-morph-loop');
+  const morphStageBox = document.getElementById('morph-stage-box');
+  let isLooping = false;
 
-  // Auto-animate morph gently once when opened so user sees the magic immediately!
-  let animVal = 0;
-  const introMorph = setInterval(() => {
-    animVal += 5;
-    if (!document.getElementById('morph-range')) return clearInterval(introMorph);
-    if (animVal <= 100) {
-      slider.value = String(animVal);
-      updateMorph(animVal);
+  const updateMorph = (val) => {
+    const clamped = Math.max(0, Math.min(100, Number(val)));
+    const t = clamped / 100;
+    pictoEl.style.opacity = String(1 - t * 0.94);
+    pictoEl.style.transform = `scale(${1 - t * 0.14})`;
+    kanjiEl.style.opacity = String(t);
+    kanjiEl.style.transform = `scale(${0.86 + t * 0.14})`;
+    slider.value = String(Math.round(clamped));
+  };
+
+  const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+  // Smooth 60fps one-shot morph (hold on artwork briefly, then glide into Kanji)
+  const playMorphOnce = () => {
+    stopMorphAnim();
+    isLooping = false;
+    loopMorphBtn?.classList.remove('active');
+    const holdMs = 380;
+    const morphMs = 1150;
+    const start = performance.now();
+    updateMorph(0);
+
+    const step = (now) => {
+      if (!document.getElementById('morph-range')) return stopMorphAnim();
+      const elapsed = now - start;
+      if (elapsed < holdMs) {
+        updateMorph(0);
+      } else {
+        const p = Math.min(1, (elapsed - holdMs) / morphMs);
+        updateMorph(easeInOutCubic(p) * 100);
+        if (p >= 1) {
+          morphRafId = null;
+          return;
+        }
+      }
+      morphRafId = requestAnimationFrame(step);
+    };
+    morphRafId = requestAnimationFrame(step);
+  };
+
+  // Smooth continuous breathing loop (Artwork <-> Kanji)
+  const startMorphLoop = () => {
+    stopMorphAnim();
+    isLooping = true;
+    loopMorphBtn?.classList.add('active');
+    const start = performance.now();
+    const cycleMs = 3400; // 0->100->0 with gentle pauses at both ends
+
+    const step = (now) => {
+      if (!isLooping || !document.getElementById('morph-range')) return stopMorphAnim();
+      const phase = ((now - start) % cycleMs) / cycleMs;
+      let val = 0;
+      if (phase < 0.14) val = 0;
+      else if (phase < 0.48) val = easeInOutCubic((phase - 0.14) / 0.34) * 100;
+      else if (phase < 0.64) val = 100;
+      else if (phase < 0.96) val = (1 - easeInOutCubic((phase - 0.64) / 0.32)) * 100;
+      else val = 0;
+      updateMorph(val);
+      morphRafId = requestAnimationFrame(step);
+    };
+    morphRafId = requestAnimationFrame(step);
+  };
+
+  slider.addEventListener('input', (e) => {
+    stopMorphAnim();
+    isLooping = false;
+    loopMorphBtn?.classList.remove('active');
+    updateMorph(e.target.value);
+  });
+
+  replayMorphBtn.onclick = (e) => {
+    e.stopPropagation();
+    sound.playFlip();
+    playMorphOnce();
+  };
+
+  loopMorphBtn.onclick = (e) => {
+    e.stopPropagation();
+    sound.playTap();
+    if (isLooping) {
+      isLooping = false;
+      stopMorphAnim();
+      loopMorphBtn.classList.remove('active');
     } else {
-      clearInterval(introMorph);
+      startMorphLoop();
     }
-  }, 26);
+  };
+
+  morphStageBox.onclick = () => {
+    sound.playFlip();
+    playMorphOnce();
+  };
+
+  // Auto-play smooth morph once on modal open
+  playMorphOnce();
 
   document.getElementById('btn-close-modal').onclick = closeModal;
   document.getElementById('btn-replay-strokes').onclick = () => {
@@ -538,6 +629,7 @@ function openKanjiModal(kanjiId) {
 }
 
 function closeModal() {
+  stopMorphAnim();
   modalBackdrop.classList.add('hidden');
 }
 
