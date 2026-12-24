@@ -156,28 +156,126 @@ export class InkDojoCanvas {
   }
 }
 
-// Render animated SVG stroke-order diagram
+// Distinct traditional Japanese ink palette per stroke order (1..8)
+const STROKE_COLORS = [
+  '#D93829', // 1 · Bermellón
+  '#1D5B9B', // 2 · Índigo
+  '#2E8555', // 3 · Matcha
+  '#D97E18', // 4 · Ámbar
+  '#7B429E', // 5 · Glicinia
+  '#1B8A8F', // 6 · Turquesa
+  '#C73866', // 7 · Sakura
+  '#7A4B2A', // 8 · Tierra
+];
+
+// Extract start point and initial unit tangent vector for an SVG path
+function parseStrokeStart(d) {
+  const startMatch = d.match(/M\s*([\d.]+)\s+([\d.]+)/);
+  if (!startMatch) return null;
+  const x0 = Number(startMatch[1]);
+  const y0 = Number(startMatch[2]);
+  const rest = d.slice(startMatch.index + startMatch[0].length);
+  const nextMatch = rest.match(/[LQ]\s*([\d.]+)\s+([\d.]+)/);
+  let ux = 0;
+  let uy = 1;
+  let segLen = 20;
+  if (nextMatch) {
+    const dx = Number(nextMatch[1]) - x0;
+    const dy = Number(nextMatch[2]) - y0;
+    const len = Math.hypot(dx, dy);
+    if (len > 0.01) {
+      ux = dx / len;
+      uy = dy / len;
+      segLen = len;
+    }
+  }
+  return { x0, y0, ux, uy, segLen };
+}
+
+// Compute anti-collision badge coordinates so overlapping starts (e.g. 田, 日, 月, 金, 四, 円, 中, 木)
+// slide cleanly along their own stroke direction and never hide #1!
+function computeBadgePositions(paths) {
+  const infos = paths.map((d) => parseStrokeStart(d));
+  const badges = infos.map((info) =>
+    info ? { x: info.x0, y: info.y0, ux: info.ux, uy: info.uy, segLen: info.segLen } : null
+  );
+
+  // Step 1: If strokes share the same starting corner (dist < 4), nudge each forward along its own stroke
+  const shared = new Set();
+  for (let i = 0; i < badges.length; i++) {
+    if (!badges[i]) continue;
+    for (let j = i + 1; j < badges.length; j++) {
+      if (!badges[j]) continue;
+      if (Math.hypot(badges[i].x - badges[j].x, badges[i].y - badges[j].y) < 4) {
+        shared.add(i);
+        shared.add(j);
+      }
+    }
+  }
+  for (const idx of shared) {
+    const b = badges[idx];
+    const step = Math.min(9.5, b.segLen * 0.36);
+    b.x += b.ux * step;
+    b.y += b.uy * step;
+  }
+
+  // Step 2: Iterative separation pass so no two badges ever overlap (< 11.5 units)
+  const MIN_DIST = 11.5;
+  for (let iter = 0; iter < 10; iter++) {
+    let moved = false;
+    for (let i = 0; i < badges.length; i++) {
+      if (!badges[i]) continue;
+      for (let j = i + 1; j < badges.length; j++) {
+        if (!badges[j]) continue;
+        const dx = badges[j].x - badges[i].x;
+        const dy = badges[j].y - badges[i].y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < MIN_DIST) {
+          moved = true;
+          const push = (MIN_DIST - dist) / 2 + 0.4;
+          let nx = dist > 0.01 ? dx / dist : badges[j].ux - badges[i].ux;
+          let ny = dist > 0.01 ? dy / dist : badges[j].uy - badges[i].uy;
+          const nLen = Math.hypot(nx, ny) || 1;
+          nx /= nLen;
+          ny /= nLen;
+          badges[i].x = Math.max(8, Math.min(92, badges[i].x - nx * push));
+          badges[i].y = Math.max(8, Math.min(92, badges[i].y - ny * push));
+          badges[j].x = Math.max(8, Math.min(92, badges[j].x + nx * push));
+          badges[j].y = Math.max(8, Math.min(92, badges[j].y + ny * push));
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return badges;
+}
+
+// Render color-coded animated SVG stroke-order diagram
 export function buildStrokeOrderSvg(kanji, animated = true) {
   const paths = kanji.strokePaths || [];
+  const badges = computeBadgePositions(paths);
   return `
     <svg viewBox="0 0 100 100" class="stroke-order-svg ${animated ? 'is-animated' : ''}" aria-label="Orden de trazos de ${kanji.char}">
       <line x1="50" y1="4" x2="50" y2="96" stroke="#E5DDD0" stroke-dasharray="3 3" stroke-width="0.9"/>
       <line x1="4" y1="50" x2="96" y2="50" stroke="#E5DDD0" stroke-dasharray="3 3" stroke-width="0.9"/>
       ${paths
-        .map(
-          (d, i) => `
-        <path d="${d}" class="stroke-bg-path" />
-        <path d="${d}" class="stroke-anim-path" style="--stroke-idx:${i}; --stroke-color:${kanji.color};" />
-      `
-        )
-        .join('')}
-      ${paths
         .map((d, i) => {
-          const m = d.match(/M\s*([\d.]+)\s+([\d.]+)/);
-          if (!m) return '';
+          const color = STROKE_COLORS[i % STROKE_COLORS.length];
+          return `
+        <path d="${d}" class="stroke-bg-path" />
+        <path d="${d}" class="stroke-anim-path" style="--stroke-idx:${i}; --stroke-color:${color};" />
+      `;
+        })
+        .join('')}
+      ${badges
+        .map((b, i) => {
+          if (!b) return '';
+          const color = STROKE_COLORS[i % STROKE_COLORS.length];
+          const x = b.x.toFixed(1);
+          const y = b.y.toFixed(1);
           return `<g class="stroke-num-badge" style="--stroke-idx:${i};">
-            <circle cx="${m[1]}" cy="${m[2]}" r="5.2" fill="#D93829"/>
-            <text x="${m[1]}" y="${Number(m[2]) + 2.3}" text-anchor="middle" font-size="6.4" font-weight="700" fill="#FFF">${i + 1}</text>
+            <circle cx="${x}" cy="${y}" r="5.5" fill="${color}" stroke="#FFFDF7" stroke-width="1.4"/>
+            <text x="${x}" y="${(b.y + 2.2).toFixed(1)}" text-anchor="middle" font-size="6.4" font-weight="800" fill="#FFF">${i + 1}</text>
           </g>`;
         })
         .join('')}

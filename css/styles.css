@@ -1257,14 +1257,14 @@ body::before {
 .stroke-bg-path {
   fill: none;
   stroke: #E7DFD3;
-  stroke-width: 7;
+  stroke-width: 6.4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .stroke-anim-path {
   fill: none;
   stroke: var(--stroke-color, #1C1917);
-  stroke-width: 7;
+  stroke-width: 6.2;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 220;
