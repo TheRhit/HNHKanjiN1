@@ -1,4 +1,4 @@
-# 🏯 Kanji Quest N5 · Nihongo Challenge (Unidades 1–3)
+# 🏯 Haru no Hinata - Kanji N5 (Unidades 1–3)
 
 Web app interactiva para estudiar de manera divertida, visual y eficiente los **30 kanjis de las Unidades 1, 2 y 3** del libro *Nihongo Challenge Kanji N4–5* (págs. 25–42 + simulacro oficial JLPT págs. 43–44).
 

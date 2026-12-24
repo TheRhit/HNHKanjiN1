@@ -62,5 +62,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Kanji Quest N5 running at http://localhost:${PORT}`);
+  console.log(`Haru no Hinata - Kanji N5 running at http://localhost:${PORT}`);
 });
